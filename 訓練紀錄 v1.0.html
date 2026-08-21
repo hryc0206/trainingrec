@@ -1,0 +1,2016 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>🏸 羽球訓練管理系統 (雲端版)</title>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "firebase/app": "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
+                "firebase/auth": "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js",
+                "firebase/firestore": "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --primary: #059669;
+            --primary-hover: #047857;
+            --coach-primary: #0284c7;
+            --coach-hover: #0369a1;
+            --bg: #f1f5f9;
+            --card-bg: #ffffff;
+            --text: #0f172a;
+            --text-muted: #475569;
+            --border: #d1d5db;
+            --success: #10b981;
+            --danger: #ef4444;
+            --radius: 8px;
+            --shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.06);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            line-height: 1.4;
+            padding: 12px 10px;
+            font-size: 0.85rem;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .container { max-width: 900px; margin: 0 auto; }
+        header { text-align: center; margin-bottom: 12px; }
+        header h1 { font-size: 1.35rem; font-weight: 700; color: #0f172a; letter-spacing: -0.02em; }
+
+        .mode-switch-container {
+            display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;
+            margin-top: 6px; margin-bottom: 6px;
+        }
+        .mode-btn {
+            padding: 4px 12px; border-radius: 20px; border: 1px solid var(--border);
+            background: #fff; font-size: 0.78rem; font-weight: 700;
+            color: var(--text-muted); cursor: pointer; transition: all 0.2s;
+            touch-action: manipulation; -webkit-appearance: none;
+            -webkit-tap-highlight-color: transparent;
+            min-height: 36px;
+        }
+        .mode-btn:active { transform: scale(0.96); }
+        .mode-btn.active-student { background: #d1fae5; color: #065f46; border-color: #a7f3d0; }
+        .mode-btn.active-coach { background: #e0f2fe; color: #0369a1; border-color: #bae6fd; }
+
+        .nav-tabs {
+            display: flex; gap: 4px; margin-bottom: 12px; background: #e2e8f0;
+            padding: 4px; border-radius: 10px; overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        .tab-btn {
+            flex: 1; min-width: 70px; min-height: 38px; padding: 6px 8px;
+            border: none; background: transparent; font-size: 0.8rem; font-weight: 600;
+            color: var(--text-muted); border-radius: 6px; cursor: pointer;
+            transition: all 0.15s; text-align: center; white-space: nowrap;
+            touch-action: manipulation; -webkit-appearance: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .tab-btn:active { background: rgba(0,0,0,0.05); }
+        .tab-btn.active { background: var(--card-bg); color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .mode-coach .tab-btn.active { color: var(--coach-primary); }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        .card {
+            background: var(--card-bg); border-radius: var(--radius);
+            padding: 12px 14px; box-shadow: var(--shadow); margin-bottom: 12px;
+            border: 1px solid var(--border);
+        }
+        .card-title {
+            font-size: 0.98rem; font-weight: 700; margin-bottom: 10px;
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;
+        }
+
+        .form-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 8px; margin-bottom: 8px;
+        }
+        label { font-size: 0.75rem; font-weight: 600; color: var(--text-muted); display: block; margin-bottom: 2px; }
+
+        input, .custom-select-trigger {
+            width: 100%; padding: 6px 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 0.82rem;
+            background-color: #f8fafc;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+            min-height: 36px;
+            color: var(--text);
+            font-family: inherit;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+        }
+
+        input:focus, .custom-select-trigger:focus {
+            border-color: var(--primary);
+            background-color: #fff;
+            box-shadow: 0 0 0 2px rgba(5,150,105,0.15);
+        }
+
+        .custom-select-trigger {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23475569' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 10px center;
+            background-size: 12px 8px;
+            padding-right: 30px;
+            cursor: pointer;
+        }
+
+        input[type="date"], input[type="time"], input[type="month"] {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2' ry='2'%3E%3C/rect%3E%3Cline x1='16' y1='2' x2='16' y2='6'%3E%3C/line%3E%3Cline x1='8' y1='2' x2='8' y2='6'%3E%3C/line%3E%3Cline x1='3' y1='10' x2='21' y2='10'%3E%3C/line%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 10px center;
+            background-size: 16px 16px;
+            padding-right: 32px;
+        }
+
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button { opacity: 0.6; }
+
+        .custom-select-wrapper { position: relative; width: 100%; display: inline-block; }
+        .custom-select-options {
+            position: absolute; top: calc(100% + 4px); left: 0; right: 0;
+            background: #fff; border: 1px solid var(--border); border-radius: 6px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08); max-height: 200px; overflow-y: auto;
+            z-index: 100; display: none; padding: 4px 0; list-style: none; margin: 0;
+        }
+        .custom-select-options.open { display: block; }
+        .custom-select-options li {
+            padding: 10px 12px; font-size: 0.82rem; cursor: pointer;
+            transition: background 0.15s; color: var(--text);
+            border-bottom: 1px solid #f1f5f9;
+            touch-action: manipulation;
+        }
+        .custom-select-options li:last-child { border-bottom: none; }
+        .custom-select-options li:hover, .custom-select-options li:active {
+            background: #ecfdf5; color: var(--primary);
+        }
+        .custom-select-options li.selected { background: #d1fae5; font-weight: 600; }
+        .custom-select-wrapper select { display: none; }
+
+        .btn {
+            padding: 6px 10px; font-weight: 600; border-radius: 6px; border: none;
+            cursor: pointer; font-size: 0.8rem; display: inline-flex;
+            align-items: center; justify-content: center; transition: background 0.15s, transform 0.1s;
+            min-height: 36px; touch-action: manipulation; -webkit-appearance: none;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .btn:active { transform: scale(0.96); }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .btn-coach { background: var(--coach-primary); color: white; }
+        .btn-coach:hover { background: var(--coach-hover); }
+        .btn-secondary { background: #f1f5f9; color: var(--text); border: 1px solid var(--border); }
+        .btn-secondary.active { background: var(--primary); color: white; border-color: var(--primary); }
+        .btn-success { background: var(--success); color: white; }
+        .btn-danger { background: #fef2f2; color: var(--danger); border: 1px solid #fee2e2; }
+        .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+
+        .stats-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+            gap: 8px; margin-bottom: 10px;
+        }
+        .stat-box {
+            background: #f8fafc; padding: 8px 10px; border-radius: 6px;
+            border: 1px solid var(--border);
+        }
+        .stat-label { font-size: 0.72rem; color: var(--text-muted); font-weight: 500; }
+        .stat-value {
+            font-size: 1.15rem; font-weight: 700; color: var(--primary); margin-top: 2px;
+        }
+        .stat-value.coach { color: var(--coach-primary); }
+        .stat-value.highlight { color: #d97706; }
+        .stat-value.blue { color: #2563eb; }
+        .stat-sub { font-size: 0.7rem; color: var(--text-muted); margin-top: 1px; }
+
+        .tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+        .tag-item {
+            background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0;
+            padding: 3px 8px; border-radius: 6px; font-size: 0.78rem;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .tag-remove { cursor: pointer; color: var(--danger); font-weight: bold; padding: 0 2px; touch-action: manipulation; }
+
+        .table-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.8rem; }
+        th { background: #f8fafc; color: var(--text-muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+        td { padding: 6px 8px; border-bottom: 1px solid var(--border); }
+
+        .schedule-item {
+            padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px;
+            margin-bottom: 6px; background: #f8fafc;
+        }
+        .badge {
+            padding: 2px 6px; border-radius: 4px; font-size: 0.72rem; font-weight: 600;
+            display: inline-block;
+        }
+        .badge-green { background: #d1fae5; color: #065f46; }
+        .badge-blue { background: #dbeafe; color: #1e40af; }
+        .badge-red { background: #fee2e2; color: #991b1b; }
+        .badge-yellow { background: #fef3c7; color: #92400e; }
+        .badge-gray { background: #f1f5f9; color: #475569; }
+
+        .calendar-container {
+            display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin-top: 8px;
+        }
+        .cal-header-day {
+            text-align: center; font-size: 0.72rem; font-weight: 700;
+            color: var(--text-muted); padding: 4px 0; background: #f1f5f9; border-radius: 4px;
+        }
+        .cal-day-cell {
+            min-height: 52px; background: #ffffff; border: 1px solid var(--border);
+            border-radius: 4px; padding: 2px; display: flex; flex-direction: column;
+        }
+        .cal-day-cell.empty { background: #f8fafc; border-color: transparent; }
+        .cal-day-num {
+            font-size: 0.72rem; font-weight: bold; color: var(--text-muted); margin-bottom: 2px;
+        }
+        .cal-day-cell.is-today .cal-day-num { color: var(--primary); text-decoration: underline; }
+        .cal-event-item {
+            font-size: 0.65rem; padding: 2px 2px; border-radius: 3px; margin-bottom: 2px;
+            cursor: pointer; line-height: 1.1; white-space: nowrap;
+            overflow: hidden; text-overflow: ellipsis;
+            touch-action: manipulation;
+        }
+
+        .login-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            width: 100vw; height: 100vh; z-index: 9999;
+            background: linear-gradient(145deg, #f0fdf4 0%, #e0f2fe 100%);
+            display: flex; align-items: center; justify-content: center;
+            padding: 20px; transition: opacity 0.5s ease;
+            will-change: opacity; pointer-events: auto;
+        }
+        .login-overlay.fade-out { opacity: 0; pointer-events: none; }
+        .login-overlay.hidden { display: none; }
+
+        .login-box {
+            max-width: 400px; width: 100%; background: rgba(255,255,255,0.9);
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            border-radius: 24px; padding: 32px 24px;
+            box-shadow: 0 8px 40px rgba(0,0,0,0.08);
+            border: 1px solid #d1d5db;
+            animation: splashIn 0.6s ease-out;
+        }
+        @keyframes splashIn {
+            0% { opacity: 0; transform: translateY(20px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+        .login-box .login-icon { font-size: 3.6rem; display: block; text-align: center; margin-bottom: 4px; }
+        .login-box h2 {
+            text-align: center; font-size: 1.6rem; font-weight: 800;
+            color: #0f172a; letter-spacing: -0.02em; margin-bottom: 4px;
+        }
+        .login-box h2 span {
+            background: linear-gradient(135deg, #059669, #0284c7);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .login-box .sub {
+            text-align: center; color: #475569; font-size: 0.9rem; margin-bottom: 24px;
+        }
+        .login-box .form-group { margin-bottom: 16px; }
+        .login-box .form-group label {
+            display: block; font-weight: 600; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 4px;
+        }
+        .login-box .form-group input {
+            width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+            border-radius: 8px; font-size: 1rem; background: #fff;
+            min-height: 48px;
+        }
+        .login-box .btn-login {
+            width: 100%; padding: 12px; background: var(--primary); color: white;
+            border: none; border-radius: 8px; font-size: 1rem; font-weight: 700;
+            cursor: pointer; transition: background 0.2s;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+            min-height: 48px;
+        }
+        .login-box .btn-login:active { transform: scale(0.96); }
+        .login-box .btn-login:hover { background: var(--primary-hover); }
+        .login-box .register-hint {
+            text-align: center; font-size: 0.8rem; color: var(--text-muted); margin-top: 16px;
+        }
+        .login-box .error-msg {
+            color: var(--danger);
+            font-size: 0.85rem;
+            margin-top: 8px;
+            text-align: center;
+        }
+
+        /* 錯誤訊息浮層 */
+        .app-error {
+            position: fixed; top: 10px; left: 10px; right: 10px;
+            background: #fee; color: #b91c1c; padding: 12px;
+            border-radius: 8px; z-index: 9999; text-align: center;
+            border: 1px solid #fecaca;
+            font-weight: 600;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        @media (max-width: 640px) {
+            body { padding: 8px 6px 70px 6px; }
+            header { margin-bottom: 8px; }
+            header h1 { font-size: 1.15rem; }
+
+            .nav-tabs {
+                position: fixed; bottom: 0; left: 0; right: 0; margin-bottom: 0;
+                background: rgba(255,255,255,0.96); backdrop-filter: blur(8px);
+                box-shadow: 0 -2px 8px rgba(0,0,0,0.06); border-radius: 12px 12px 0 0;
+                padding: 4px 2px calc(4px + env(safe-area-inset-bottom)) 2px;
+                z-index: 1000; justify-content: space-around; border-top: 1px solid var(--border);
+            }
+            .tab-btn { font-size: 0.65rem; padding: 4px 1px; min-width: 0; flex: 1; min-height: 38px; }
+            input, .custom-select-trigger { min-height: 36px; font-size: 0.82rem; }
+            .form-grid { grid-template-columns: 1fr; gap: 6px; }
+            .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 6px; }
+            .card { padding: 10px 12px; margin-bottom: 8px; }
+            .table-responsive { margin-left: -12px; margin-right: -12px; padding-left: 12px; padding-right: 12px; }
+            th, td { padding: 6px 4px; font-size: 0.7rem; white-space: nowrap; }
+
+            .login-box { padding: 24px 16px; }
+            .login-box h2 { font-size: 1.4rem; }
+            .login-box input, .login-box .btn-login { min-height: 44px; font-size: 0.95rem; }
+            .btn { min-height: 44px; }
+            .mode-btn { min-height: 40px; }
+        }
+        @media (max-width: 400px) {
+            .tab-btn { font-size: 0.6rem; padding: 4px 1px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== 登入頁面 ===== -->
+    <div id="loginOverlay" class="login-overlay">
+        <div class="login-box">
+            <span class="login-icon">🏸</span>
+            <h2>羽球<span>訓練管理</span></h2>
+            <p class="sub">請使用您的帳號登入</p>
+            <form id="loginForm" onsubmit="return handleLogin(event)">
+                <div class="form-group">
+                    <label>電子郵件</label>
+                    <input type="email" id="loginEmail" placeholder="your@email.com" required>
+                </div>
+                <div class="form-group">
+                    <label>密碼</label>
+                    <input type="password" id="loginPassword" placeholder="密碼" required>
+                </div>
+                <button type="submit" class="btn-login">登入</button>
+                <div id="loginError" class="error-msg"></div>
+            </form>
+            <div class="register-hint">
+                🔒 僅供內部成員使用 · 帳號由管理員建立
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== 主應用 ===== -->
+    <div class="container" id="appContainer" style="display:none;">
+        <header>
+            <h1 id="appTitle">🏸 羽球時間表與對戰統計</h1>
+            <div class="mode-switch-container">
+                <button type="button" class="mode-btn active-student" id="btnModeStudent" onclick="return setAppMode('student')">🎓 學員模式</button>
+                <button type="button" class="mode-btn" id="btnModeCoach" onclick="return setAppMode('coach')">🧢 教練模式</button>
+                <button type="button" class="mode-btn" id="btnLogout" onclick="return logout()">🚪 登出</button>
+            </div>
+        </header>
+
+        <!-- 學員模式導覽列 -->
+        <nav class="nav-tabs" id="studentNav">
+            <button type="button" class="tab-btn active" onclick="return switchTab('tab-lessons', this)">📅 課堂點名</button>
+            <button type="button" class="tab-btn" onclick="return switchTab('tab-matches', this)">⚔️ 對戰筆記</button>
+            <button type="button" class="tab-btn" onclick="return switchTab('tab-stats', this)">📈 數據看板</button>
+            <button type="button" class="tab-btn" onclick="return switchTab('tab-online-reg', this)">📝 線上報名</button>
+            <button type="button" class="tab-btn" onclick="return switchTab('tab-settings', this)">⚙️ 系統設定</button>
+        </nav>
+
+        <!-- 教練模式導覽列 -->
+        <nav class="nav-tabs" id="coachNav" style="display:none;">
+            <button type="button" class="tab-btn active" onclick="return switchTab('tab-coach-schedule', this)">📅 教學排程</button>
+            <button type="button" class="tab-btn" onclick="return switchTab('tab-coach-single', this)">✍️ 單次報名</button>
+            <button type="button" class="tab-btn" onclick="return switchTab('tab-coach-students', this)">👥 學員管理</button>
+            <button type="button" class="tab-btn" onclick="return switchTab('tab-coach-finance', this)">💰 收費進度</button>
+            <button type="button" class="tab-btn" onclick="return switchTab('tab-coach-settings', this)">⚙️ 系統設定</button>
+        </nav>
+
+        <!-- ==================== 學員模式分頁 ==================== -->
+        <div id="tab-lessons" class="tab-content active">
+            <div class="card">
+                <div class="card-title">
+                    <span>📅 月份課堂與學費點名</span>
+                    <div style="display:flex; align-items:center; gap:4px;">
+                        <label style="margin:0; min-width:55px;">月份：</label>
+                        <input type="month" id="filterMonth" onchange="calculateMonthStats()" style="width:auto; padding:2px 6px; height:32px;">
+                    </div>
+                </div>
+                <div class="stats-grid">
+                    <div class="stat-box"><div class="stat-label">預計課堂/時數</div><div class="stat-value" id="statTotalLessons">0 堂</div><div class="stat-sub" id="statTotalHours">共 0 小時</div></div>
+                    <div class="stat-box"><div class="stat-label">已完成/時數</div><div class="stat-value" id="statCompletedLessons">0 堂</div><div class="stat-sub" id="statCompletedHours">共 0 小時</div></div>
+                    <div class="stat-box"><div class="stat-label">當月預計學費</div><div class="stat-value blue" id="statTotalFee">$0</div></div>
+                    <div class="stat-box"><div class="stat-label">剩餘待付學費</div><div class="stat-value highlight" id="statRemainingFee">$0</div></div>
+                </div>
+                <div style="display:flex; gap:6px; margin-top:8px; margin-bottom:8px;">
+                    <button type="button" id="btnViewList" class="btn btn-secondary active" onclick="toggleLessonView('list')" style="min-height:32px;">📋 列表檢視</button>
+                    <button type="button" id="btnViewCalendar" class="btn btn-secondary" onclick="toggleLessonView('calendar')" style="min-height:32px;">📅 月曆視圖</button>
+                </div>
+                <div id="viewList" class="table-responsive">
+                    <table><thead><tr><th>日期</th><th>時間</th><th>頻率</th><th>教練 (費率)</th><th>時數</th><th>學費</th><th>狀態</th><th>操作</th></tr></thead><tbody id="lessonDetailList"></tbody></table>
+                </div>
+                <div id="viewCalendar" style="display:none;"><div class="calendar-container" id="calendarGrid"></div></div>
+            </div>
+        </div>
+
+        <div id="tab-matches" class="tab-content">
+            <div class="card">
+                <div class="card-title">⚔️ 對戰紀錄與技術檢討</div>
+                <form id="matchForm" onsubmit="return addMatch(event)">
+                    <div class="form-grid">
+                        <div><label>對戰球友</label><select id="matchFriendSelect" required></select></div>
+                        <div><label>項目</label><select id="matchType"><option value="單打">單打</option><option value="雙打">雙打</option></select></div>
+                        <div><label>結果</label><select id="matchResult"><option value="勝">勝 (Win)</option><option value="敗">敗 (Loss)</option><option value="平手">平手 (Draw)</option></select></div>
+                        <div><label>比分紀錄</label><input type="text" id="matchScore" placeholder="例: 21-19"></div>
+                        <div style="grid-column: span 2;"><label>戰術筆記</label><input type="text" id="matchNotes" placeholder="例: 後場長球被抓切球"></div>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width:100%; margin-top:4px;">新增對戰紀錄</button>
+                </form>
+                <div class="table-responsive" style="margin-top:10px;">
+                    <table><thead><tr><th>日期</th><th>球友</th><th>項目</th><th>比分</th><th>結果</th><th>戰術筆記</th><th>操作</th></tr></thead><tbody id="matchList"></tbody></table>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-stats" class="tab-content">
+            <div class="card">
+                <div class="card-title">📈 綜合數據與財務統計看板</div>
+                <h3 style="font-size:0.85rem; margin-bottom:6px;">💰 教練學費總覽</h3>
+                <div class="table-responsive" style="margin-bottom:14px;">
+                    <table><thead><tr><th>教練</th><th>費率</th><th>常規時段</th><th>受訓時數</th><th>預估學費</th></tr></thead><tbody id="coachStatsTable"></tbody></table>
+                </div>
+                <h3 style="font-size:0.85rem; margin-bottom:6px;">🏆 對戰勝率統計</h3>
+                <div class="stats-grid" style="margin-bottom:8px;">
+                    <div class="stat-box"><div class="stat-label">總場數</div><div class="stat-value" id="statTotalMatches">0 場</div></div>
+                    <div class="stat-box"><div class="stat-label">勝 / 敗 / 平</div><div class="stat-value" id="statMatchRecord" style="font-size:0.95rem;">0勝 0敗 0平</div></div>
+                    <div class="stat-box" style="grid-column: span 2;"><div class="stat-label">整體勝率</div><div class="stat-value highlight" id="statWinRate">0%</div></div>
+                </div>
+                <div class="table-responsive">
+                    <table><thead><tr><th>球友</th><th>總場數</th><th>勝</th><th>敗</th><th>平</th><th>勝率</th></tr></thead><tbody id="friendStatsTable"></tbody></table>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-online-reg" class="tab-content">
+            <div class="card">
+                <div class="card-title">📝 線上報名 – 教練開設課程</div>
+                <div class="table-responsive">
+                    <table><thead><tr><th>日期</th><th>時間</th><th>時數</th><th>主題</th><th>每小時費用</th><th>總費用</th><th>已報名/上限</th><th>操作</th></tr></thead><tbody id="onlineRegTable"></tbody></table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== 學員模式系統設定（已新增兩個卡片） ===== -->
+        <div id="tab-settings" class="tab-content">
+            <!-- 基本資料 -->
+            <div class="card">
+                <div class="card-title">👤 我的基本資料</div>
+                <div class="form-grid">
+                    <div><label>顯示名稱</label><input type="text" id="myDisplayName" placeholder="請輸入暱稱"></div>
+                    <div><label>電話</label><input type="tel" id="myPhone" placeholder="5123-4567"></div>
+                    <div><label>程度備註</label><input type="text" id="myLevel" placeholder="例: 中階雙打"></div>
+                    <div style="display:flex; align-items:flex-end;"><button type="button" class="btn btn-primary" style="width:100%;" onclick="saveMyProfile()">儲存個人資料</button></div>
+                </div>
+            </div>
+
+            <!-- 關聯教練 (用於線上報名) -->
+            <div class="card">
+                <div class="card-title">🤝 關聯教練 (用於線上報名)</div>
+                <div class="form-grid">
+                    <div><label>輸入教練的 Email</label><input type="email" id="coachLinkEmail" placeholder="coach@example.com"></div>
+                    <div style="display:flex; align-items:flex-end;"><button type="button" class="btn btn-primary" style="width:100%;" onclick="linkCoach()">關聯教練</button></div>
+                </div>
+                <div style="margin-top: 6px; font-size:0.8rem; color:var(--text-muted);">
+                    目前關聯教練：<strong id="currentCoachDisplay">無</strong>
+                </div>
+                <button type="button" class="btn btn-danger" style="margin-top:6px; padding:2px 10px; font-size:0.75rem;" onclick="unlinkCoach()">解除關聯</button>
+            </div>
+
+            <!-- ★ 新增：教練名單與費率設定 -->
+            <div class="card">
+                <div class="card-title">👤 教練名單與費率設定</div>
+                <div class="form-grid">
+                    <div>
+                        <label>教練姓名</label>
+                        <input type="text" id="newCoachName" placeholder="例: 王教練">
+                    </div>
+                    <div>
+                        <label>費率 (元/小時)</label>
+                        <input type="number" id="newCoachRate" placeholder="例: 800" min="0" step="50">
+                    </div>
+                    <div style="display:flex; align-items:flex-end;">
+                        <button type="button" class="btn btn-primary" style="width:100%;" onclick="addCoach()">儲存教練</button>
+                    </div>
+                </div>
+                <div class="tag-list" id="coachTagList"></div>
+            </div>
+
+            <!-- ★ 新增：設定常規時間表 -->
+            <div class="card">
+                <div class="card-title">⚙️ 設定常規時間表</div>
+                <form onsubmit="return createRegularSchedule(event)">
+                    <div class="form-grid">
+                        <div>
+                            <label>開始日期</label>
+                            <input type="date" id="schedStartDate" required>
+                        </div>
+                        <div>
+                            <label>結束日期 (可選)</label>
+                            <input type="date" id="schedEndDate">
+                        </div>
+                        <div>
+                            <label>重複頻率</label>
+                            <select id="schedFreq" required>
+                                <option value="weekly_1">每週 (1週1次)</option>
+                                <option value="weekly_2">隔週 (2週1次)</option>
+                                <option value="weekly_3">每 3 週 1 次</option>
+                                <option value="weekly_4">每 4 週 1 次</option>
+                                <option value="monthly">每月同日</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label>時間</label>
+                            <input type="time" id="schedTime" value="19:00" required>
+                        </div>
+                        <div>
+                            <label>訓練時數 (小時)</label>
+                            <input type="number" id="schedDuration" value="2" min="0.5" step="0.5" required>
+                        </div>
+                        <div>
+                            <label>指定教練</label>
+                            <select id="schedCoachSelect" required></select>
+                        </div>
+                        <div>
+                            <label>主題/備註</label>
+                            <input type="text" id="schedTitle" placeholder="例: 雙打特訓" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width:100%; margin-top:4px;">加入時間表</button>
+                </form>
+
+                <div style="margin-top: 10px;">
+                    <label>已儲存的時間表：</label>
+                    <div id="regularScheduleList" style="margin-top: 4px;"></div>
+                </div>
+            </div>
+
+            <!-- 球友名單管理 -->
+            <div class="card">
+                <div class="card-title">🤝 球友名單管理</div>
+                <div class="form-grid">
+                    <div><label>新增球友姓名</label><input type="text" id="newFriendInput" placeholder="例: David"></div>
+                    <div style="display:flex; align-items:flex-end;"><button type="button" class="btn btn-primary" style="width:100%;" onclick="addFriend()">加入球友</button></div>
+                </div>
+                <div class="tag-list" id="friendTagList"></div>
+            </div>
+        </div>
+
+        <!-- ==================== 教練模式分頁 ==================== -->
+        <div id="tab-coach-schedule" class="tab-content">
+            <div class="card">
+                <div class="card-title">📅 我的教學時間表</div>
+                <div style="display:flex; gap:6px; margin-bottom:8px;">
+                    <button type="button" id="coachViewList" class="btn btn-secondary active" onclick="toggleCoachView('list')" style="min-height:32px;">📋 列表檢視</button>
+                    <button type="button" id="coachViewCalendar" class="btn btn-secondary" onclick="toggleCoachView('calendar')" style="min-height:32px;">📅 月曆視圖</button>
+                </div>
+                <div id="coachViewListContainer" class="table-responsive">
+                    <table><thead><tr><th>日期</th><th>時間</th><th>主題</th><th>每小時費用</th><th>總費用</th><th>已報名/上限</th><th>操作</th></tr></thead><tbody id="coachSessionList"></tbody></table>
+                </div>
+                <div id="coachViewCalendarContainer" style="display:none;">
+                    <div class="calendar-container" id="coachCalendarGrid"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-coach-single" class="tab-content">
+            <div class="card">
+                <div class="card-title">📝 學員單次練習報名管理</div>
+                <form onsubmit="return addStudentRegistration(event)">
+                    <div class="form-grid">
+                        <div><label>選擇教學時段</label><select id="regSessionSelect" required></select></div>
+                        <div><label>選擇學員</label><select id="regStudentSelect" required></select></div>
+                        <div><label>繳費狀態</label><select id="regPayStatus"><option value="未繳費">未繳費</option><option value="已繳費">已繳費</option></select></div>
+                    </div>
+                    <button type="submit" class="btn btn-coach" style="width:100%; margin-top:4px;">手動替學員報名</button>
+                </form>
+            </div>
+            <div class="card">
+                <div class="card-title">📋 單次課程報名與出席名單</div>
+                <div class="table-responsive">
+                    <table><thead><tr><th>課程日期/主題</th><th>學員姓名</th><th>總學費</th><th>繳費狀態</th><th>點名狀態</th><th>操作</th></tr></thead><tbody id="registrationTable"></tbody></table>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-coach-students" class="tab-content">
+            <div class="card">
+                <div class="card-title">📖 我的學員名冊</div>
+                <div class="table-responsive">
+                    <table><thead><tr><th>姓名</th><th>電話</th><th>程度與備註</th><th>累積報名</th><th>操作</th></tr></thead><tbody id="coachStudentTable"></tbody></table>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-coach-finance" class="tab-content">
+            <div class="card">
+                <div class="card-title">💵 當月學費與收費概況</div>
+                <div class="stats-grid">
+                    <div class="stat-box"><div class="stat-label">應收總學費</div><div class="stat-value coach" id="statCoachTotalIncome">$0</div></div>
+                    <div class="stat-box"><div class="stat-label">已實收學費</div><div class="stat-value" id="statCoachPaidIncome" style="color:var(--success);">$0</div></div>
+                    <div class="stat-box" style="grid-column: span 2;"><div class="stat-label">待追繳學費</div><div class="stat-value highlight" id="statCoachPendingIncome">$0</div></div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-title">⚠️ 學員未繳費催繳清單</div>
+                <div class="table-responsive">
+                    <table><thead><tr><th>學員</th><th>課程日期</th><th>主題</th><th>待繳金額</th><th>操作</th></tr></thead><tbody id="unpaidDetailTable"></tbody></table>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-coach-settings" class="tab-content">
+            <div class="card">
+                <div class="card-title">🧢 我的費率設定</div>
+                <div class="form-grid">
+                    <div><label>每小時收費 (元)</label><input type="number" id="coachRateInput" placeholder="例: 500" min="0" step="50"></div>
+                    <div style="display:flex; align-items:flex-end;"><button type="button" class="btn btn-coach" style="width:100%;" onclick="saveCoachRate()">儲存費率</button></div>
+                </div>
+                <div style="margin-top:6px; font-size:0.8rem; color:var(--text-muted);">
+                    目前費率：<strong id="coachRateDisplay">未設定</strong>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-title">👤 新增學員資料</div>
+                <form onsubmit="return addCoachStudent(event)">
+                    <div class="form-grid">
+                        <div><label>學員姓名</label><input type="text" id="cStudentName" placeholder="例: 陳小明" required></div>
+                        <div><label>聯絡電話 (香港)</label><input type="tel" id="cStudentPhone" placeholder="例: 5123-4567" pattern="[0-9]{4}-[0-9]{4}"></div>
+                        <div><label>程度備註</label><input type="text" id="cStudentLevel" placeholder="例: 中初階/雙打切球待加強"></div>
+                    </div>
+                    <button type="submit" class="btn btn-coach" style="width:100%; margin-top:4px;">儲存學員資料</button>
+                </form>
+            </div>
+            <div class="card">
+                <div class="card-title">➕ 新增課程</div>
+                <form onsubmit="return addCoachSession(event)">
+                    <div class="form-grid">
+                        <div><label>日期</label><input type="date" id="cSessionDate" required></div>
+                        <div><label>時間</label><input type="time" id="cSessionTime" value="19:00" required></div>
+                        <div><label>時數 (小時)</label><input type="number" id="cSessionDuration" value="2" step="0.5" min="0.5" required></div>
+                        <div><label>每小時費用</label><input type="number" id="cSessionFee" placeholder="例: 300" required></div>
+                        <div><label>人數上限</label><input type="number" id="cSessionMax" value="6" min="1" required></div>
+                        <div style="grid-column: span 2;"><label>課程主題</label><input type="text" id="cSessionTitle" placeholder="例: 雙打特訓" required></div>
+                    </div>
+                    <button type="submit" class="btn btn-coach" style="width:100%; margin-top:4px;">發布課程</button>
+                </form>
+            </div>
+        </div>
+
+    </div>
+
+    <script type="module">
+        // ============================================================
+        // 1. Firebase SDK 引入
+        // ============================================================
+        import { initializeApp } from "firebase/app";
+        import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "firebase/auth";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, getDocs, addDoc, serverTimestamp } from "firebase/firestore";
+
+        // ============================================================
+        // 2. Firebase 設定（請填入您的設定）
+        // ============================================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyCH8G3OckgvX2OOCqRqYQ_UtW8a7l9B_u0",
+            authDomain: "trainingrec-3bb65.firebaseapp.com",
+            databaseURL: "https://trainingrec-3bb65-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "trainingrec-3bb65",
+            storageBucket: "trainingrec-3bb65.firebasestorage.app",
+            messagingSenderId: "839211367680",
+            appId: "1:839211367680:web:77e12a3021f6cc621bc7e5",
+            measurementId: "G-4YHYN1Y0TL"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // ============================================================
+        // 3. 全域變數
+        // ============================================================
+        let currentUser = null;
+        let currentUserData = null;
+        let appMode = 'student';
+        let allCoaches = [];
+        let allSessions = [];
+        let allRegistrations = [];
+        let allUsers = [];
+
+        // 學員模式專用資料
+        let coachList = [];                // 學員新增的教練列表 (全局)
+        let regularSchedules = [];         // 學員的常規時間表 (私有)
+
+        let privateData = {
+            friends: [],
+            matches: [],
+            completedDates: []
+        };
+
+        // ============================================================
+        // 4. 輔助函數
+        // ============================================================
+        function formatDate(d) {
+            const y = d.getFullYear();
+            const m = String(d.getMonth()+1).padStart(2,'0');
+            const day = String(d.getDate()).padStart(2,'0');
+            return `${y}-${m}-${day}`;
+        }
+
+        const todayStr = formatDate(new Date());
+        const monthStr = todayStr.slice(0, 7);
+        const weekNames = ['日','一','二','三','四','五','六'];
+        const freqMap = {
+            'weekly_1': '每週',
+            'weekly_2': '隔週',
+            'weekly_3': '每3週',
+            'weekly_4': '每4週',
+            'monthly': '每月同日'
+        };
+
+        function showError(msg) {
+            const existing = document.querySelector('.app-error');
+            if (existing) existing.remove();
+            const div = document.createElement('div');
+            div.className = 'app-error';
+            div.textContent = '⚠️ ' + msg;
+            document.body.prepend(div);
+            setTimeout(() => { div.remove(); }, 8000);
+        }
+
+        // ============================================================
+        // 5. 登入 / 登出
+        // ============================================================
+        window.handleLogin = async function(e) {
+            e.preventDefault();
+            const email = document.getElementById('loginEmail').value.trim();
+            const password = document.getElementById('loginPassword').value.trim();
+            const errorEl = document.getElementById('loginError');
+
+            if (!email || !password) {
+                errorEl.textContent = '請填寫 Email 與密碼';
+                return false;
+            }
+
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                errorEl.textContent = '';
+                return false;
+            } catch (err) {
+                console.error(err);
+                if (err.code === 'auth/user-not-found') {
+                    errorEl.textContent = '此 Email 尚未註冊，請聯絡管理員';
+                } else if (err.code === 'auth/wrong-password') {
+                    errorEl.textContent = '密碼錯誤，請再試一次';
+                } else {
+                    errorEl.textContent = '登入失敗：' + err.message;
+                }
+                return false;
+            }
+        };
+
+        window.logout = async function() {
+            try {
+                await signOut(auth);
+                return false;
+            } catch (err) {
+                console.error(err);
+                alert('登出失敗');
+                return false;
+            }
+        };
+
+        // ============================================================
+        // 6. 監聽登入狀態
+        // ============================================================
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                currentUser = user;
+                try {
+                    document.getElementById('loginOverlay').classList.add('fade-out', 'hidden');
+                    document.getElementById('appContainer').style.display = 'block';
+
+                    const userDoc = await getDoc(doc(db, 'users', user.uid));
+                    if (!userDoc.exists()) {
+                        showError('使用者資料尚未建立，請聯絡管理員。');
+                        await signOut(auth);
+                        return;
+                    }
+
+                    currentUserData = userDoc.data();
+                    const role = currentUserData.role || 'student';
+
+                    // 載入所有必要資料
+                    const loadPromises = [
+                        loadAllCoaches(),
+                        loadAllSessionsAndRegistrations(),
+                        loadPrivateData(user.uid),
+                        loadCoachList(),           // 學員新增教練清單
+                        loadRegularSchedules(user.uid), // 學員常規時間表
+                        role === 'coach' ? loadAllUsers() : Promise.resolve()
+                    ];
+                    await Promise.allSettled(loadPromises);
+
+                    setAppMode(role);
+
+                } catch (err) {
+                    console.error('初始化失敗', err);
+                    showError('載入資料失敗，請重新整理或聯絡管理員。');
+                    document.getElementById('appContainer').style.display = 'block';
+                    setAppMode('student');
+                }
+            } else {
+                currentUser = null;
+                currentUserData = null;
+                document.getElementById('appContainer').style.display = 'none';
+                document.getElementById('loginOverlay').classList.remove('fade-out', 'hidden');
+                document.getElementById('loginForm').reset();
+                document.getElementById('loginError').textContent = '';
+            }
+        });
+
+        // ============================================================
+        // 7. 資料載入函數 (新增教練列表 & 常規時間表)
+        // ============================================================
+        async function loadAllCoaches() {
+            try {
+                const q = query(collection(db, 'users'), where('role', '==', 'coach'));
+                const snap = await getDocs(q);
+                allCoaches = [];
+                snap.forEach(doc => allCoaches.push({ uid: doc.id, ...doc.data() }));
+            } catch (err) { console.error('載入教練清單失敗', err); }
+        }
+
+        async function loadAllSessionsAndRegistrations() {
+            try {
+                const sessionsSnap = await getDocs(collection(db, 'sessions'));
+                allSessions = [];
+                sessionsSnap.forEach(doc => allSessions.push({ id: doc.id, ...doc.data() }));
+
+                const regSnap = await getDocs(collection(db, 'registrations'));
+                allRegistrations = [];
+                regSnap.forEach(doc => allRegistrations.push({ id: doc.id, ...doc.data() }));
+            } catch (err) { console.error('載入課程或報名失敗', err); }
+        }
+
+        async function loadPrivateData(uid) {
+            try {
+                const friendsDoc = await getDoc(doc(db, `private_${uid}`, 'friends'));
+                privateData.friends = friendsDoc.exists() ? friendsDoc.data().list || [] : [];
+
+                const matchesDoc = await getDoc(doc(db, `private_${uid}`, 'matches'));
+                privateData.matches = matchesDoc.exists() ? matchesDoc.data().list || [] : [];
+
+                const completedDoc = await getDoc(doc(db, `private_${uid}`, 'completedDates'));
+                privateData.completedDates = completedDoc.exists() ? completedDoc.data().list || [] : [];
+            } catch (err) { console.error('載入私人資料失敗', err); }
+        }
+
+        async function loadAllUsers() {
+            try {
+                const snap = await getDocs(collection(db, 'users'));
+                allUsers = [];
+                snap.forEach(doc => allUsers.push({ uid: doc.id, ...doc.data() }));
+            } catch (err) { console.error('載入所有使用者失敗', err); }
+        }
+
+        // --- 新增：教練列表（全局集合 'coachProfiles'） ---
+        async function loadCoachList() {
+            try {
+                const snap = await getDocs(collection(db, 'coachProfiles'));
+                coachList = [];
+                snap.forEach(doc => coachList.push({ id: doc.id, ...doc.data() }));
+            } catch (err) {
+                console.error('載入教練列表失敗', err);
+                coachList = [];
+            }
+        }
+
+        // --- 新增：常規時間表（私有集合 private_{uid}/regularSchedules） ---
+        async function loadRegularSchedules(uid) {
+            try {
+                const docRef = doc(db, `private_${uid}`, 'regularSchedules');
+                const docSnap = await getDoc(docRef);
+                if (docSnap.exists()) {
+                    regularSchedules = docSnap.data().list || [];
+                } else {
+                    regularSchedules = [];
+                }
+            } catch (err) {
+                console.error('載入常規時間表失敗', err);
+                regularSchedules = [];
+            }
+        }
+
+        // 儲存常規時間表
+        async function saveRegularSchedules(uid, list) {
+            try {
+                await setDoc(doc(db, `private_${uid}`, 'regularSchedules'), { list });
+            } catch (err) {
+                console.error('儲存常規時間表失敗', err);
+                throw err;
+            }
+        }
+
+        // 儲存私人資料 (friends, matches, completedDates)
+        async function savePrivateData(uid, collectionName, list) {
+            try {
+                await setDoc(doc(db, `private_${uid}`, collectionName), { list });
+            } catch (err) {
+                console.error(`儲存 ${collectionName} 失敗`, err);
+                throw err;
+            }
+        }
+
+        // ============================================================
+        // 8. 模式與頁籤切換
+        // ============================================================
+        window.setAppMode = function(mode) {
+            appMode = mode;
+            const studentNav = document.getElementById('studentNav');
+            const coachNav = document.getElementById('coachNav');
+            const btnStudent = document.getElementById('btnModeStudent');
+            const btnCoach = document.getElementById('btnModeCoach');
+            const appTitle = document.getElementById('appTitle');
+
+            if (mode === 'student') {
+                document.body.classList.remove('mode-coach');
+                studentNav.style.display = 'flex';
+                coachNav.style.display = 'none';
+                btnStudent.className = 'mode-btn active-student';
+                btnCoach.className = 'mode-btn';
+                appTitle.innerText = '🏸 羽球時間表與對戰統計 (學員)';
+                const firstTab = studentNav.querySelector('.tab-btn');
+                if (firstTab) switchTab('tab-lessons', firstTab);
+            } else {
+                document.body.classList.add('mode-coach');
+                studentNav.style.display = 'none';
+                coachNav.style.display = 'flex';
+                btnCoach.className = 'mode-btn active-coach';
+                btnStudent.className = 'mode-btn';
+                appTitle.innerText = '🧢 羽球教練教學管理系統';
+                const firstTab = coachNav.querySelector('.tab-btn');
+                if (firstTab) switchTab('tab-coach-schedule', firstTab);
+            }
+
+            if (mode === 'coach') {
+                renderCoachAll();
+            } else {
+                updateUI();
+                renderOnlineRegistrations();
+            }
+
+            // 更新個人資料顯示
+            if (currentUserData) {
+                document.getElementById('myDisplayName').value = currentUserData.displayName || '';
+                document.getElementById('myPhone').value = currentUserData.phone || '';
+                document.getElementById('myLevel').value = currentUserData.level || '';
+                if (currentUserData.coachId) {
+                    const coach = allCoaches.find(c => c.uid === currentUserData.coachId);
+                    document.getElementById('currentCoachDisplay').textContent = coach ? coach.displayName || coach.email : currentUserData.coachId;
+                } else {
+                    document.getElementById('currentCoachDisplay').textContent = '無';
+                }
+            }
+            return false;
+        };
+
+        window.switchTab = function(tabId, btnEl) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            const targetTab = document.getElementById(tabId);
+            if (targetTab) targetTab.classList.add('active');
+            if (btnEl) btnEl.classList.add('active');
+
+            if (appMode === 'coach') {
+                renderCoachAll();
+            } else {
+                updateUI();
+                if (tabId === 'tab-online-reg') renderOnlineRegistrations();
+                if (tabId === 'tab-settings') {
+                    // 更新個人資料顯示
+                    if (currentUserData) {
+                        document.getElementById('myDisplayName').value = currentUserData.displayName || '';
+                        document.getElementById('myPhone').value = currentUserData.phone || '';
+                        document.getElementById('myLevel').value = currentUserData.level || '';
+                        if (currentUserData.coachId) {
+                            const coach = allCoaches.find(c => c.uid === currentUserData.coachId);
+                            document.getElementById('currentCoachDisplay').textContent = coach ? coach.displayName || coach.email : currentUserData.coachId;
+                        } else {
+                            document.getElementById('currentCoachDisplay').textContent = '無';
+                        }
+                    }
+                    // 更新教練下拉選單（常規時間表）
+                    renderCoachSelects();
+                }
+            }
+            return false;
+        };
+
+        // ============================================================
+        // 9. 學員模式功能（包含新增的教練管理與常規時間表）
+        // ============================================================
+
+        // 9.1 個人資料儲存
+        window.saveMyProfile = async function() {
+            if (!currentUser) return;
+            const displayName = document.getElementById('myDisplayName').value.trim();
+            const phone = document.getElementById('myPhone').value.trim();
+            const level = document.getElementById('myLevel').value.trim();
+            try {
+                await updateDoc(doc(db, 'users', currentUser.uid), {
+                    displayName: displayName || '',
+                    phone: phone || '',
+                    level: level || ''
+                });
+                currentUserData.displayName = displayName;
+                currentUserData.phone = phone;
+                currentUserData.level = level;
+                alert('個人資料已更新！');
+            } catch (err) {
+                console.error(err);
+                alert('儲存失敗：' + err.message);
+            }
+        };
+
+        // 9.2 關聯／解除教練（系統使用者）
+        window.linkCoach = async function() {
+            const email = document.getElementById('coachLinkEmail').value.trim();
+            if (!email) { alert('請輸入教練的 Email'); return; }
+            const coach = allCoaches.find(c => c.email === email);
+            if (!coach) {
+                alert('找不到此 Email 的教練，請確認輸入正確');
+                return;
+            }
+            try {
+                await updateDoc(doc(db, 'users', currentUser.uid), { coachId: coach.uid });
+                currentUserData.coachId = coach.uid;
+                document.getElementById('currentCoachDisplay').textContent = coach.displayName || coach.email;
+                alert('已關聯教練：' + (coach.displayName || coach.email));
+                renderOnlineRegistrations();
+            } catch (err) {
+                console.error(err);
+                alert('關聯失敗：' + err.message);
+            }
+        };
+
+        window.unlinkCoach = async function() {
+            if (!confirm('確定要解除目前關聯的教練嗎？')) return;
+            try {
+                await updateDoc(doc(db, 'users', currentUser.uid), { coachId: null });
+                currentUserData.coachId = null;
+                document.getElementById('currentCoachDisplay').textContent = '無';
+                alert('已解除教練關聯');
+                renderOnlineRegistrations();
+            } catch (err) {
+                console.error(err);
+                alert('解除失敗：' + err.message);
+            }
+        };
+
+        // 9.3 教練名單與費率設定（新增教練）
+        window.addCoach = async function() {
+            const nameInput = document.getElementById('newCoachName');
+            const rateInput = document.getElementById('newCoachRate');
+            const name = nameInput.value.trim();
+            const rate = parseFloat(rateInput.value) || 0;
+            if (!name) { alert('請輸入教練姓名！'); return; }
+            // 檢查是否已存在
+            const existing = coachList.find(c => c.name === name);
+            if (existing) {
+                existing.rate = rate;
+                // 更新
+                try {
+                    await setDoc(doc(db, 'coachProfiles', existing.id), { name, rate });
+                    await loadCoachList();
+                    renderCoachTags();
+                    renderCoachSelects();
+                    alert('教練費率已更新！');
+                } catch (err) {
+                    alert('更新失敗：' + err.message);
+                }
+            } else {
+                // 新增
+                try {
+                    const docRef = await addDoc(collection(db, 'coachProfiles'), { name, rate });
+                    await loadCoachList();
+                    renderCoachTags();
+                    renderCoachSelects();
+                    alert('教練已新增！');
+                } catch (err) {
+                    alert('新增失敗：' + err.message);
+                }
+            }
+            nameInput.value = '';
+            rateInput.value = '';
+        };
+
+        window.removeCoach = async function(id) {
+            if (!confirm('確定要移除該教練嗎？')) return;
+            try {
+                await deleteDoc(doc(db, 'coachProfiles', id));
+                await loadCoachList();
+                renderCoachTags();
+                renderCoachSelects();
+            } catch (err) {
+                alert('移除失敗：' + err.message);
+            }
+        };
+
+        function renderCoachTags() {
+            const container = document.getElementById('coachTagList');
+            if (!coachList.length) {
+                container.innerHTML = '<span style="color:var(--text-muted); font-size:0.75rem;">尚無教練。</span>';
+                return;
+            }
+            container.innerHTML = coachList.map(c => `
+                <span class="tag-item">
+                    👤 <strong>${c.name}</strong> ($${c.rate}/hr)
+                    <span class="tag-remove" onclick="removeCoach('${c.id}')">×</span>
+                </span>
+            `).join('');
+        }
+
+        // 更新常規時間表下拉選單
+        function renderCoachSelects() {
+            const select = document.getElementById('schedCoachSelect');
+            if (!select) return;
+            // 清除自定義包裝
+            const wrapper = select.closest('.custom-select-wrapper');
+            if (wrapper) {
+                const parent = wrapper.parentNode;
+                parent.insertBefore(select, wrapper);
+                parent.removeChild(wrapper);
+                select.removeAttribute('data-customized');
+            }
+            if (!coachList.length) {
+                select.innerHTML = '<option value="">請先新增教練</option>';
+            } else {
+                select.innerHTML = coachList.map(c => `<option value="${c.name}">${c.name} ($${c.rate}/hr)</option>`).join('');
+            }
+            setTimeout(initCustomSelects, 10);
+        }
+
+        // 9.4 設定常規時間表
+        window.createRegularSchedule = async function(e) {
+            e.preventDefault();
+            const coachSelect = document.getElementById('schedCoachSelect');
+            if (!coachSelect.value) { alert('請先新增指定教練！'); return false; }
+
+            const newSchedule = {
+                id: Date.now(),
+                startDate: document.getElementById('schedStartDate').value,
+                endDate: document.getElementById('schedEndDate').value || null,
+                frequency: document.getElementById('schedFreq').value,
+                time: document.getElementById('schedTime').value,
+                duration: parseFloat(document.getElementById('schedDuration').value) || 1,
+                coach: coachSelect.value,
+                title: document.getElementById('schedTitle').value
+            };
+
+            if (!regularSchedules) regularSchedules = [];
+            regularSchedules.push(newSchedule);
+            try {
+                await saveRegularSchedules(currentUser.uid, regularSchedules);
+                document.getElementById('schedTitle').value = '';
+                document.getElementById('schedEndDate').value = '';
+                renderRegularSchedules();
+                alert('已新增時間表！');
+                return false;
+            } catch (err) {
+                alert('儲存失敗：' + err.message);
+                return false;
+            }
+        };
+
+        window.deleteRegularSchedule = async function(id) {
+            if (!confirm('確定要刪除此時間表嗎？')) return;
+            regularSchedules = regularSchedules.filter(s => s.id !== id);
+            try {
+                await saveRegularSchedules(currentUser.uid, regularSchedules);
+                renderRegularSchedules();
+            } catch (err) {
+                alert('刪除失敗：' + err.message);
+            }
+        };
+
+        function renderRegularSchedules() {
+            const container = document.getElementById('regularScheduleList');
+            if (!regularSchedules || !regularSchedules.length) {
+                container.innerHTML = '<p style="color:var(--text-muted); font-size:0.75rem;">無常規時間表。</p>';
+                return;
+            }
+            container.innerHTML = regularSchedules.map(s => {
+                const coachObj = coachList.find(c => c.name === s.coach);
+                const rate = coachObj ? coachObj.rate : 0;
+                const singleFee = rate * s.duration;
+                const endDisplay = s.endDate ? `至 ${s.endDate}` : '';
+                return `
+                    <div class="schedule-item" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px;">
+                        <div>
+                            <span class="badge badge-green">${s.startDate} ${endDisplay}</span>
+                            <span class="badge badge-blue">${freqMap[s.frequency] || s.frequency}</span>
+                            <span class="badge badge-gray">${s.time} (${s.duration}h)</span>
+                            <strong style="margin-left:4px;">${s.title}</strong>
+                            <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">
+                                教練：<strong>${s.coach}</strong> ➔ 學費：<strong>$${singleFee}</strong>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-danger" style="padding:2px 6px; font-size:0.72rem; min-height:28px;" onclick="deleteRegularSchedule(${s.id})">刪除</button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 9.5 球友管理（沿用）
+        function renderFriendOptions() {
+            const select = document.getElementById('matchFriendSelect');
+            if (!select) return;
+            const friends = privateData.friends || [];
+            const wrapper = select.closest('.custom-select-wrapper');
+            if (wrapper) {
+                const parent = wrapper.parentNode;
+                parent.insertBefore(select, wrapper);
+                parent.removeChild(wrapper);
+                select.removeAttribute('data-customized');
+            }
+            if (!friends.length) {
+                select.innerHTML = '<option value="">請先新增球友</option>';
+            } else {
+                select.innerHTML = friends.map(f => `<option value="${f}">${f}</option>`).join('');
+            }
+            setTimeout(initCustomSelects, 10);
+
+            const tagList = document.getElementById('friendTagList');
+            if (!friends.length) {
+                tagList.innerHTML = '<span style="color:var(--text-muted); font-size:0.75rem;">尚無球友。</span>';
+            } else {
+                tagList.innerHTML = friends.map(f => `
+                    <span class="tag-item" style="background:#eff6ff; color:#1e40af; border-color:#bfdbfe;">
+                        🏸 ${f}
+                        <span class="tag-remove" onclick="removeFriend('${f}')">×</span>
+                    </span>
+                `).join('');
+            }
+        }
+
+        window.addFriend = async function() {
+            const input = document.getElementById('newFriendInput');
+            const name = input.value.trim();
+            if (!name) return;
+            if (!privateData.friends) privateData.friends = [];
+            if (privateData.friends.includes(name)) {
+                alert('此球友已存在');
+                return;
+            }
+            privateData.friends.push(name);
+            try {
+                await savePrivateData(currentUser.uid, 'friends', privateData.friends);
+                input.value = '';
+                renderFriendOptions();
+            } catch (err) {
+                alert('新增球友失敗：' + err.message);
+            }
+        };
+
+        window.removeFriend = async function(name) {
+            if (!confirm(`確定要移除球友「${name}」嗎？`)) return;
+            privateData.friends = privateData.friends.filter(f => f !== name);
+            try {
+                await savePrivateData(currentUser.uid, 'friends', privateData.friends);
+                renderFriendOptions();
+            } catch (err) {
+                alert('移除球友失敗：' + err.message);
+            }
+        };
+
+        // 9.6 對戰紀錄
+        window.addMatch = async function(e) {
+            e.preventDefault();
+            const friendSelect = document.getElementById('matchFriendSelect');
+            if (!friendSelect.value) { alert('請先選擇球友！'); return false; }
+            const newMatch = {
+                id: Date.now(),
+                date: formatDate(new Date()),
+                friend: friendSelect.value,
+                type: document.getElementById('matchType').value,
+                result: document.getElementById('matchResult').value,
+                score: document.getElementById('matchScore').value.trim() || '-',
+                notes: document.getElementById('matchNotes').value
+            };
+            if (!privateData.matches) privateData.matches = [];
+            privateData.matches.unshift(newMatch);
+            try {
+                await savePrivateData(currentUser.uid, 'matches', privateData.matches);
+                document.getElementById('matchScore').value = '';
+                document.getElementById('matchNotes').value = '';
+                renderMatches();
+                renderOverallStats();
+                return false;
+            } catch (err) {
+                alert('新增對戰紀錄失敗：' + err.message);
+                return false;
+            }
+        };
+
+        window.deleteMatch = async function(id) {
+            if (!confirm('確定要刪除此對戰紀錄嗎？')) return;
+            privateData.matches = privateData.matches.filter(m => m.id !== id);
+            try {
+                await savePrivateData(currentUser.uid, 'matches', privateData.matches);
+                renderMatches();
+                renderOverallStats();
+            } catch (err) {
+                alert('刪除失敗：' + err.message);
+            }
+        };
+
+        function renderMatches() {
+            const tbody = document.getElementById('matchList');
+            if (!tbody) return;
+            const matches = privateData.matches || [];
+            if (!matches.length) {
+                tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">尚無對戰紀錄</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = matches.map(m => {
+                let badgeClass = 'badge-yellow';
+                if (m.result === '勝') badgeClass = 'badge-green';
+                if (m.result === '敗') badgeClass = 'badge-red';
+                return `
+                    <tr>
+                        <td>${m.date}</td>
+                        <td><strong>${m.friend}</strong></td>
+                        <td><span class="badge badge-gray">${m.type || '單打'}</span></td>
+                        <td><strong>${m.score || '-'}</strong></td>
+                        <td><span class="badge ${badgeClass}">${m.result}</span></td>
+                        <td>${m.notes || '-'}</td>
+                        <td><button type="button" class="btn btn-danger" style="padding:2px 4px; font-size:0.72rem; min-height:26px;" onclick="deleteMatch(${m.id})">刪除</button></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderOverallStats() {
+            const matches = privateData.matches || [];
+            const total = matches.length;
+            const wins = matches.filter(m => m.result === '勝').length;
+            const losses = matches.filter(m => m.result === '敗').length;
+            const draws = matches.filter(m => m.result === '平手').length;
+            const winRate = total > 0 ? Math.round((wins/total)*100) : 0;
+            document.getElementById('statTotalMatches').innerText = `${total} 場`;
+            document.getElementById('statMatchRecord').innerText = `${wins}勝 ${losses}敗 ${draws}平`;
+            document.getElementById('statWinRate').innerText = `${winRate}%`;
+
+            const friendTable = document.getElementById('friendStatsTable');
+            if (!friendTable) return;
+            const friends = privateData.friends || [];
+            if (!friends.length) {
+                friendTable.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--text-muted);">尚無球友資料</td></tr>`;
+            } else {
+                friendTable.innerHTML = friends.map(f => {
+                    const fMatches = matches.filter(m => m.friend === f);
+                    const fTotal = fMatches.length;
+                    const fWins = fMatches.filter(m => m.result === '勝').length;
+                    const fLosses = fMatches.filter(m => m.result === '敗').length;
+                    const fDraws = fMatches.filter(m => m.result === '平手').length;
+                    const fRate = fTotal > 0 ? Math.round((fWins/fTotal)*100) : 0;
+                    return `<tr><td><strong>${f}</strong></td><td>${fTotal}</td><td style="color:var(--success); font-weight:bold;">${fWins}</td><td style="color:var(--danger); font-weight:bold;">${fLosses}</td><td>${fDraws}</td><td><strong style="color:#2563eb;">${fRate}%</strong></td></tr>`;
+                }).join('');
+            }
+        }
+
+        // 課堂點名（保留，尚未雲端化，但功能保留）
+        window.toggleLessonView = function(view) { /* 保留 */ };
+        window.calculateMonthStats = function() { console.warn('課堂點名功能尚未雲端化'); };
+
+        // ============================================================
+        // 10. 教練模式功能（與之前相同，此處省略重複部分，但保留）
+        // ============================================================
+        window.saveCoachRate = async function() {
+            const input = document.getElementById('coachRateInput');
+            const rate = parseFloat(input.value);
+            if (isNaN(rate) || rate < 0) {
+                alert('請輸入有效的費率 (正數)');
+                return;
+            }
+            try {
+                await setDoc(doc(db, 'coachProfiles', currentUser.uid), { rate });
+                loadCoachRateDisplay();
+                alert('費率已儲存！');
+            } catch (err) {
+                alert('儲存失敗：' + err.message);
+            }
+        };
+
+        function loadCoachRateDisplay() {
+            const display = document.getElementById('coachRateDisplay');
+            const input = document.getElementById('coachRateInput');
+            getDoc(doc(db, 'coachProfiles', currentUser.uid)).then(docSnap => {
+                if (docSnap.exists()) {
+                    const rate = docSnap.data().rate || 0;
+                    if (rate > 0) {
+                        display.textContent = `$${rate}/小時`;
+                        input.value = rate;
+                    } else {
+                        display.textContent = '未設定 (請輸入費率)';
+                        input.value = '';
+                    }
+                } else {
+                    display.textContent = '未設定 (請輸入費率)';
+                    input.value = '';
+                }
+            }).catch(err => console.error(err));
+        }
+
+        window.addCoachStudent = async function(e) {
+            e.preventDefault();
+            const name = document.getElementById('cStudentName').value.trim();
+            const phone = document.getElementById('cStudentPhone').value.trim() || '未提供';
+            const level = document.getElementById('cStudentLevel').value.trim() || '無紀錄';
+            if (!name) { alert('請輸入學員姓名'); return false; }
+            try {
+                await addDoc(collection(db, 'students'), {
+                    name, phone, level,
+                    coachId: currentUser.uid,
+                    createdAt: serverTimestamp()
+                });
+                await loadCoachStudents();
+                renderCoachStudents();
+                e.target.reset();
+                alert('學員已新增！');
+                return false;
+            } catch (err) {
+                alert('新增學員失敗：' + err.message);
+                return false;
+            }
+        };
+
+        let coachStudentsList = [];
+        async function loadCoachStudents() {
+            try {
+                const q = query(collection(db, 'students'), where('coachId', '==', currentUser.uid));
+                const snap = await getDocs(q);
+                coachStudentsList = [];
+                snap.forEach(doc => coachStudentsList.push({ id: doc.id, ...doc.data() }));
+            } catch (err) {
+                console.error('載入學員清單失敗', err);
+                coachStudentsList = [];
+            }
+        }
+
+        window.unlinkStudent = async function(studentId) {
+            if (!confirm('確定要移除此學員嗎？')) return;
+            try {
+                await deleteDoc(doc(db, 'students', studentId));
+                await loadCoachStudents();
+                renderCoachStudents();
+            } catch (err) {
+                alert('操作失敗：' + err.message);
+            }
+        };
+
+        window.addCoachSession = async function(e) {
+            e.preventDefault();
+            const date = document.getElementById('cSessionDate').value;
+            const time = document.getElementById('cSessionTime').value;
+            const duration = parseFloat(document.getElementById('cSessionDuration').value);
+            const fee = parseFloat(document.getElementById('cSessionFee').value);
+            const max = parseInt(document.getElementById('cSessionMax').value, 10);
+            const title = document.getElementById('cSessionTitle').value.trim();
+            if (!date || !time || !duration || !fee || !max || !title) {
+                alert('請填寫所有欄位');
+                return false;
+            }
+            try {
+                await addDoc(collection(db, 'sessions'), {
+                    coachId: currentUser.uid,
+                    date, time, duration, fee, max, title,
+                    createdAt: serverTimestamp()
+                });
+                await loadAllSessionsAndRegistrations();
+                renderCoachSessions();
+                renderCoachCalendar();
+                document.getElementById('cSessionTitle').value = '';
+                alert('課程已發布！');
+                return false;
+            } catch (err) {
+                alert('發布失敗：' + err.message);
+                return false;
+            }
+        };
+
+        window.deleteCoachSession = async function(sessionId) {
+            if (!confirm('確定要刪除此課程嗎？相關報名紀錄也會一併清除。')) return;
+            try {
+                await deleteDoc(doc(db, 'sessions', sessionId));
+                const regsToDelete = allRegistrations.filter(r => r.sessionId === sessionId);
+                for (const reg of regsToDelete) {
+                    await deleteDoc(doc(db, 'registrations', reg.id));
+                }
+                await loadAllSessionsAndRegistrations();
+                renderCoachSessions();
+                renderCoachCalendar();
+                renderCoachAll();
+            } catch (err) {
+                alert('刪除失敗：' + err.message);
+            }
+        };
+
+        function renderCoachSessions() {
+            const tbody = document.getElementById('coachSessionList');
+            if (!tbody) return;
+            const mySessions = allSessions.filter(s => s.coachId === currentUser.uid);
+            tbody.innerHTML = '';
+            if (!mySessions.length) {
+                tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">尚無課程</td></tr>`;
+                return;
+            }
+            mySessions.sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+            mySessions.forEach(s => {
+                const regs = allRegistrations.filter(r => r.sessionId === s.id);
+                const regCount = regs.length;
+                const isFull = regCount >= s.max;
+                const totalFee = s.fee * s.duration;
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${s.date}</td>
+                    <td>${s.time} (${s.duration}h)</td>
+                    <td><strong>${s.title}</strong></td>
+                    <td>$${s.fee}/h</td>
+                    <td>$${totalFee}</td>
+                    <td><span class="badge ${isFull ? 'badge-red' : 'badge-green'}">${regCount}/${s.max}</span></td>
+                    <td><button class="btn btn-danger" style="padding:2px 6px; min-height:28px;" onclick="deleteCoachSession('${s.id}')">刪除</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderCoachCalendar() {
+            const calGrid = document.getElementById('coachCalendarGrid');
+            if (!calGrid) return;
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = now.getMonth() + 1;
+            const firstDay = new Date(year, month-1, 1).getDay();
+            const daysInMonth = new Date(year, month, 0).getDate();
+            let html = '';
+            weekNames.forEach(d => { html += `<div class="cal-header-day">${d}</div>`; });
+            for (let i = 0; i < firstDay; i++) html += `<div class="cal-day-cell empty"></div>`;
+            const todayFormatted = formatDate(new Date());
+            const mySessions = allSessions.filter(s => s.coachId === currentUser.uid);
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateStr = `${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+                const dayLessons = mySessions.filter(s => s.date === dateStr);
+                const isToday = dateStr === todayFormatted;
+                let eventsHtml = dayLessons.map(s => `
+                    <div class="cal-event-item badge-green" onclick="alert('課程：${s.title}\\n時間：${s.time}\\n費用：$${s.fee}/h')">
+                        ${s.time} ${s.title}
+                    </div>
+                `).join('');
+                html += `<div class="cal-day-cell ${isToday ? 'is-today' : ''}"><div class="cal-day-num">${day}</div>${eventsHtml}</div>`;
+            }
+            calGrid.innerHTML = html;
+        }
+
+        let coachViewMode = 'list';
+        window.toggleCoachView = function(view) {
+            coachViewMode = view;
+            const listContainer = document.getElementById('coachViewListContainer');
+            const calContainer = document.getElementById('coachViewCalendarContainer');
+            const btnList = document.getElementById('coachViewList');
+            const btnCal = document.getElementById('coachViewCalendar');
+            if (view === 'calendar') {
+                listContainer.style.display = 'none';
+                calContainer.style.display = 'block';
+                btnCal.classList.add('active');
+                btnList.classList.remove('active');
+                renderCoachCalendar();
+            } else {
+                listContainer.style.display = 'block';
+                calContainer.style.display = 'none';
+                btnList.classList.add('active');
+                btnCal.classList.remove('active');
+                renderCoachSessions();
+            }
+        };
+
+        function updateCoachDropdowns() {
+            const sessionSelect = document.getElementById('regSessionSelect');
+            const studentSelect = document.getElementById('regStudentSelect');
+            if (!sessionSelect || !studentSelect) return;
+            [sessionSelect, studentSelect].forEach(sel => {
+                const wrapper = sel.closest('.custom-select-wrapper');
+                if (wrapper) {
+                    const parent = wrapper.parentNode;
+                    parent.insertBefore(sel, wrapper);
+                    parent.removeChild(wrapper);
+                    sel.removeAttribute('data-customized');
+                }
+            });
+            const mySessions = allSessions.filter(s => s.coachId === currentUser.uid);
+            sessionSelect.innerHTML = mySessions.length === 0 ?
+                '<option value="">無課程</option>' :
+                mySessions.map(s => `<option value="${s.id}">${s.date} ${s.time} - ${s.title}</option>`).join('');
+
+            const students = coachStudentsList || [];
+            studentSelect.innerHTML = students.length === 0 ?
+                '<option value="">無學員</option>' :
+                students.map(st => `<option value="${st.id}">${st.name}</option>`).join('');
+
+            setTimeout(initCustomSelects, 10);
+        }
+
+        window.addStudentRegistration = async function(e) {
+            e.preventDefault();
+            const sessionId = document.getElementById('regSessionSelect').value;
+            const studentId = document.getElementById('regStudentSelect').value;
+            const payStatus = document.getElementById('regPayStatus').value;
+            if (!sessionId || !studentId) { alert('請選擇課程與學員'); return false; }
+            const existing = allRegistrations.find(r => r.sessionId === sessionId && r.studentId === studentId);
+            if (existing) { alert('該學員已報名此課程'); return false; }
+            const session = allSessions.find(s => s.id === sessionId);
+            const regCount = allRegistrations.filter(r => r.sessionId === sessionId).length;
+            if (session && regCount >= session.max) { alert('課程已額滿'); return false; }
+            try {
+                await addDoc(collection(db, 'registrations'), {
+                    sessionId, studentId, payStatus,
+                    attended: false,
+                    createdAt: serverTimestamp()
+                });
+                await loadAllSessionsAndRegistrations();
+                renderCoachAll();
+                return false;
+            } catch (err) {
+                alert('報名失敗：' + err.message);
+                return false;
+            }
+        };
+
+        window.togglePayStatus = async function(regId) {
+            const reg = allRegistrations.find(r => r.id === regId);
+            if (!reg) return;
+            const newStatus = reg.payStatus === '已繳費' ? '未繳費' : '已繳費';
+            try {
+                await updateDoc(doc(db, 'registrations', regId), { payStatus: newStatus });
+                await loadAllSessionsAndRegistrations();
+                renderCoachAll();
+            } catch (err) {
+                alert('更新失敗：' + err.message);
+            }
+        };
+
+        window.toggleAttendance = async function(regId) {
+            const reg = allRegistrations.find(r => r.id === regId);
+            if (!reg) return;
+            const newAttended = !reg.attended;
+            try {
+                await updateDoc(doc(db, 'registrations', regId), { attended: newAttended });
+                await loadAllSessionsAndRegistrations();
+                renderCoachAll();
+            } catch (err) {
+                alert('更新失敗：' + err.message);
+            }
+        };
+
+        window.deleteRegistration = async function(regId) {
+            if (!confirm('確定要取消此報名嗎？')) return;
+            try {
+                await deleteDoc(doc(db, 'registrations', regId));
+                await loadAllSessionsAndRegistrations();
+                renderCoachAll();
+            } catch (err) {
+                alert('刪除失敗：' + err.message);
+            }
+        };
+
+        function renderRegistrations() {
+            const tbody = document.getElementById('registrationTable');
+            if (!tbody) return;
+            const mySessionIds = allSessions.filter(s => s.coachId === currentUser.uid).map(s => s.id);
+            const myRegs = allRegistrations.filter(r => mySessionIds.includes(r.sessionId));
+            tbody.innerHTML = '';
+            if (!myRegs.length) {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--text-muted);">尚無報名紀錄</td></tr>`;
+                return;
+            }
+            myRegs.forEach(r => {
+                const session = allSessions.find(s => s.id === r.sessionId);
+                let studentName = '未知學員';
+                const studentObj = coachStudentsList.find(st => st.id === r.studentId);
+                if (studentObj) studentName = studentObj.name;
+                else {
+                    const user = allUsers.find(u => u.uid === r.studentId);
+                    if (user) studentName = user.displayName || user.email;
+                }
+                if (!session) return;
+                const totalFee = session.fee * session.duration;
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${session.date} (${session.title})</td>
+                    <td><strong>${studentName}</strong></td>
+                    <td>$${totalFee}</td>
+                    <td><button class="btn ${r.payStatus === '已繳費' ? 'btn-success' : 'btn-danger'}" style="padding:2px 8px; min-height:26px; font-size:0.75rem;" onclick="togglePayStatus('${r.id}')">${r.payStatus}</button></td>
+                    <td><button class="btn ${r.attended ? 'btn-secondary active' : 'btn-secondary'}" style="padding:2px 8px; min-height:26px; font-size:0.75rem;" onclick="toggleAttendance('${r.id}')">${r.attended ? '已出席' : '未點名'}</button></td>
+                    <td><button class="btn btn-danger" style="padding:2px 6px; min-height:28px;" onclick="deleteRegistration('${r.id}')">取消報名</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderCoachStudents() {
+            const tbody = document.getElementById('coachStudentTable');
+            if (!tbody) return;
+            const myStudents = coachStudentsList || [];
+            tbody.innerHTML = '';
+            if (!myStudents.length) {
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">尚無關聯學員</td></tr>`;
+                return;
+            }
+            myStudents.forEach(st => {
+                const regCount = allRegistrations.filter(r => r.studentId === st.id).length;
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><strong>${st.name}</strong></td>
+                    <td>${st.phone || ''}</td>
+                    <td>${st.level || ''}</td>
+                    <td><span class="badge badge-blue">${regCount} 次</span></td>
+                    <td><button class="btn btn-danger" style="padding:2px 6px; min-height:28px;" onclick="unlinkStudent('${st.id}')">解除關聯</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderCoachFinance() {
+            const mySessionIds = allSessions.filter(s => s.coachId === currentUser.uid).map(s => s.id);
+            const myRegs = allRegistrations.filter(r => mySessionIds.includes(r.sessionId));
+            let totalIncome = 0, paidIncome = 0, pendingIncome = 0;
+            const unpaidTbody = document.getElementById('unpaidDetailTable');
+            if (!unpaidTbody) return;
+            unpaidTbody.innerHTML = '';
+
+            myRegs.forEach(r => {
+                const session = allSessions.find(s => s.id === r.sessionId);
+                if (!session) return;
+                const fee = session.fee * session.duration;
+                totalIncome += fee;
+                if (r.payStatus === '已繳費') {
+                    paidIncome += fee;
+                } else {
+                    pendingIncome += fee;
+                    let studentName = '未知學員';
+                    const studentObj = coachStudentsList.find(st => st.id === r.studentId);
+                    if (studentObj) studentName = studentObj.name;
+                    else {
+                        const user = allUsers.find(u => u.uid === r.studentId);
+                        if (user) studentName = user.displayName || user.email;
+                    }
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td><strong>${studentName}</strong></td>
+                        <td>${session.date}</td>
+                        <td>${session.title}</td>
+                        <td><span class="badge badge-red">$${fee}</span></td>
+                        <td><button class="btn btn-success" style="padding:2px 8px; min-height:26px; font-size:0.75rem;" onclick="togglePayStatus('${r.id}')">標示為已繳費</button></td>
+                    `;
+                    unpaidTbody.appendChild(tr);
+                }
+            });
+
+            if (!pendingIncome) {
+                unpaidTbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--success);">🎉 無待追繳學費</td></tr>`;
+            }
+            document.getElementById('statCoachTotalIncome').innerText = `$${totalIncome.toLocaleString()}`;
+            document.getElementById('statCoachPaidIncome').innerText = `$${paidIncome.toLocaleString()}`;
+            document.getElementById('statCoachPendingIncome').innerText = `$${pendingIncome.toLocaleString()}`;
+        }
+
+        function renderCoachAll() {
+            loadCoachStudents().then(() => {
+                renderCoachSessions();
+                renderCoachStudents();
+                renderRegistrations();
+                renderCoachFinance();
+                updateCoachDropdowns();
+                if (document.getElementById('tab-coach-settings').classList.contains('active')) {
+                    loadCoachRateDisplay();
+                }
+            });
+        }
+
+        // ============================================================
+        // 11. 學員線上報名
+        // ============================================================
+        function renderOnlineRegistrations() {
+            const tbody = document.getElementById('onlineRegTable');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+            if (!currentUserData || !currentUserData.coachId) {
+                tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--text-muted);">您尚未關聯教練，請至「系統設定」關聯。</td></tr>`;
+                return;
+            }
+            const coachId = currentUserData.coachId;
+            const coachSessions = allSessions.filter(s => s.coachId === coachId);
+            if (!coachSessions.length) {
+                tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--text-muted);">您的教練目前尚未開設課程。</td></tr>`;
+                return;
+            }
+            coachSessions.sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+            coachSessions.forEach(s => {
+                const regs = allRegistrations.filter(r => r.sessionId === s.id);
+                const regCount = regs.length;
+                const isFull = regCount >= s.max;
+                const totalFee = s.fee * s.duration;
+                const myReg = regs.find(r => r.studentId === currentUser.uid);
+                const isRegistered = !!myReg;
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${s.date}</td>
+                    <td>${s.time}</td>
+                    <td>${s.duration}h</td>
+                    <td><strong>${s.title}</strong></td>
+                    <td>$${s.fee}/h</td>
+                    <td>$${totalFee}</td>
+                    <td><span class="badge ${isFull ? 'badge-red' : 'badge-green'}">${regCount}/${s.max}</span></td>
+                    <td>
+                        ${isRegistered ? `<span class="badge badge-green">已報名</span>` :
+                        (isFull ? `<span class="badge badge-red">額滿</span>` :
+                        `<button class="btn btn-primary" style="padding:2px 8px; font-size:0.75rem; min-height:28px;" onclick="onlineRegister('${s.id}')">報名</button>`)}
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        window.onlineRegister = async function(sessionId) {
+            if (!currentUser) return;
+            const existing = allRegistrations.find(r => r.sessionId === sessionId && r.studentId === currentUser.uid);
+            if (existing) { alert('您已報名此課程'); return; }
+            const session = allSessions.find(s => s.id === sessionId);
+            if (!session) { alert('課程不存在'); return; }
+            const regCount = allRegistrations.filter(r => r.sessionId === sessionId).length;
+            if (regCount >= session.max) { alert('課程已額滿'); return; }
+            try {
+                await addDoc(collection(db, 'registrations'), {
+                    sessionId,
+                    studentId: currentUser.uid,
+                    payStatus: '未繳費',
+                    attended: false,
+                    createdAt: serverTimestamp()
+                });
+                await loadAllSessionsAndRegistrations();
+                renderOnlineRegistrations();
+                alert('報名成功！請等候教練確認。');
+            } catch (err) {
+                alert('報名失敗：' + err.message);
+            }
+        };
+
+        // ============================================================
+        // 12. 自定義下拉初始化
+        // ============================================================
+        function initCustomSelects() {
+            document.querySelectorAll('select').forEach(function(origSelect) {
+                const wrapper = origSelect.closest('.custom-select-wrapper');
+                if (wrapper) {
+                    const parent = wrapper.parentNode;
+                    parent.insertBefore(origSelect, wrapper);
+                    parent.removeChild(wrapper);
+                    origSelect.removeAttribute('data-customized');
+                }
+                if (origSelect.dataset.customized) return;
+                origSelect.dataset.customized = 'true';
+
+                const newWrapper = document.createElement('div');
+                newWrapper.className = 'custom-select-wrapper';
+                origSelect.parentNode.insertBefore(newWrapper, origSelect);
+                newWrapper.appendChild(origSelect);
+
+                const trigger = document.createElement('div');
+                trigger.className = 'custom-select-trigger';
+                trigger.setAttribute('tabindex', '0');
+                const selectedOption = origSelect.options[origSelect.selectedIndex];
+                trigger.textContent = selectedOption ? selectedOption.text : '';
+
+                const optionsList = document.createElement('ul');
+                optionsList.className = 'custom-select-options';
+
+                for (let i = 0; i < origSelect.options.length; i++) {
+                    const opt = origSelect.options[i];
+                    const li = document.createElement('li');
+                    li.textContent = opt.text;
+                    li.dataset.value = opt.value;
+                    if (i === origSelect.selectedIndex) li.classList.add('selected');
+                    li.addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        const val = this.dataset.value;
+                        const text = this.textContent;
+                        const select = this.closest('.custom-select-wrapper').querySelector('select');
+                        select.value = val;
+                        trigger.textContent = text;
+                        optionsList.querySelectorAll('li').forEach(function(item) {
+                            item.classList.toggle('selected', item.dataset.value === val);
+                        });
+                        const evt = document.createEvent('HTMLEvents');
+                        evt.initEvent('change', true, true);
+                        select.dispatchEvent(evt);
+                        optionsList.classList.remove('open');
+                    });
+                    optionsList.appendChild(li);
+                }
+
+                newWrapper.appendChild(trigger);
+                newWrapper.appendChild(optionsList);
+
+                trigger.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    document.querySelectorAll('.custom-select-options.open').forEach(function(el) {
+                        if (el !== optionsList) el.classList.remove('open');
+                    });
+                    optionsList.classList.toggle('open');
+                });
+
+                document.addEventListener('click', function() {
+                    optionsList.classList.remove('open');
+                });
+
+                origSelect.addEventListener('change', function() {
+                    const selected = this.options[this.selectedIndex];
+                    trigger.textContent = selected ? selected.text : '';
+                    optionsList.querySelectorAll('li').forEach(function(item) {
+                        item.classList.toggle('selected', item.dataset.value === this.value);
+                    }.bind(this));
+                });
+
+                trigger.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        trigger.click();
+                    }
+                });
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            setTimeout(initCustomSelects, 100);
+        });
+
+        // ============================================================
+        // 13. 更新 UI（學員模式）
+        // ============================================================
+        function updateUI() {
+            renderFriendOptions();
+            renderMatches();
+            renderOverallStats();
+            renderCoachTags();         // 新增
+            renderCoachSelects();      // 新增
+            renderRegularSchedules();  // 新增
+            const onlineTab = document.getElementById('tab-online-reg');
+            if (onlineTab && onlineTab.classList.contains('active')) {
+                renderOnlineRegistrations();
+            }
+            const monthInput = document.getElementById('filterMonth');
+            if (monthInput) monthInput.value = monthStr;
+            const schedStart = document.getElementById('schedStartDate');
+            if (schedStart) schedStart.value = todayStr;
+            const cDate = document.getElementById('cSessionDate');
+            if (cDate) cDate.value = todayStr;
+        }
+
+        // ============================================================
+        // 14. 啟動
+        // ============================================================
+        console.log('🏸 羽球訓練管理系統 (雲端版) 已啟動');
+    </script>
+</body>
+</html>
